@@ -1,4 +1,5 @@
 using Pure.Primitives.Abstractions.Bool;
+using Pure.RelationalSchema.Abstractions.Column;
 using Pure.RelationalSchema.Abstractions.ForeignKey;
 using Pure.RelationalSchema.Abstractions.Table;
 using Pure.RelationalSchema.ColumnType;
@@ -84,6 +85,73 @@ public sealed record ForeignKeyEqualConditionTests
     }
 
     [Fact]
+    public void ReturnsTrueWhenCompositeForeignKeysHaveSameColumnOrder()
+    {
+        IBool condition = new ForeignKeyEqualCondition(
+            CompositeForeignKey(["A", "B"], ["X", "Y"]),
+            CompositeForeignKey(["A", "B"], ["X", "Y"])
+        );
+
+        Assert.True(condition.BoolValue);
+    }
+
+    [Fact]
+    public void ReturnsFalseWhenReferencingColumnOrderDiffers()
+    {
+        IBool condition = new ForeignKeyEqualCondition(
+            CompositeForeignKey(["A", "B"], ["X", "Y"]),
+            CompositeForeignKey(["B", "A"], ["X", "Y"])
+        );
+
+        Assert.False(condition.BoolValue);
+    }
+
+    [Fact]
+    public void ReturnsFalseWhenReferencedColumnOrderDiffers()
+    {
+        IBool condition = new ForeignKeyEqualCondition(
+            CompositeForeignKey(["A", "B"], ["X", "Y"]),
+            CompositeForeignKey(["A", "B"], ["Y", "X"])
+        );
+
+        Assert.False(condition.BoolValue);
+    }
+
+    [Fact]
+    public void ReturnsFalseWhenBothColumnListsAreReorderedTogether()
+    {
+        IBool condition = new ForeignKeyEqualCondition(
+            CompositeForeignKey(["A", "B"], ["X", "Y"]),
+            CompositeForeignKey(["B", "A"], ["Y", "X"])
+        );
+
+        Assert.False(condition.BoolValue);
+    }
+
+    [Fact]
+    public void ReturnsFalseWhenSingleColumnPairingDiffers()
+    {
+        IBool condition = new ForeignKeyEqualCondition(
+            CompositeForeignKey(["A"], ["X"]),
+            CompositeForeignKey(["A"], ["Y"])
+        );
+
+        Assert.False(condition.BoolValue);
+    }
+
+    [Fact]
+    public void ReturnsFalseWhenThirdForeignKeyColumnOrderDiffers()
+    {
+        IBool condition = new ForeignKeyEqualCondition(
+            CompositeForeignKey(["A", "B"], ["X", "Y"]),
+            CompositeForeignKey(["A", "B"], ["X", "Y"]),
+            CompositeForeignKey(["A", "B"], ["Y", "X"])
+        );
+
+        Assert.False(condition.BoolValue);
+    }
+
+    [Fact]
     public void ReturnsTrueOnSingleForeignKey()
     {
         ITable orders = new TableRecord(
@@ -116,5 +184,35 @@ public sealed record ForeignKeyEqualConditionTests
         IBool condition = new ForeignKeyEqualCondition();
 
         _ = Assert.Throws<ArgumentException>(() => condition.BoolValue);
+    }
+
+    private static IForeignKey CompositeForeignKey(
+        IEnumerable<string> referencingColumns,
+        IEnumerable<string> referencedColumns
+    )
+    {
+        ITable orders = new TableRecord(
+            new String("Orders"),
+            [Column("A"), Column("B")],
+            []
+        );
+
+        ITable users = new TableRecord(
+            new String("Users"),
+            [Column("X"), Column("Y")],
+            []
+        );
+
+        return new ForeignKeyRecord(
+            orders,
+            referencingColumns.Select(Column),
+            users,
+            referencedColumns.Select(Column)
+        );
+    }
+
+    private static IColumn Column(string name)
+    {
+        return new ColumnRecord(new String(name), new IntColumnType());
     }
 }
